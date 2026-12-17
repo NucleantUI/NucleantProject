@@ -159,7 +159,7 @@ global_tools = true
 A `.py` hook runs with `uv run`. Any other file is executed directly. Paths are relative to the project.
 
 !!! note "`[[android.services]]`"
-    Background services are part of the Python layer (they start Python entry points). They are parsed, but ignored with a warning while the Python layer is off.
+    Background services start Python entry points. They are parsed, but not generated: a Nucleant app has no service that runs Python yet.
 
 ---
 
@@ -231,7 +231,11 @@ info_plist = { NSBluetoothAlwaysUsageDescription = "Finds the devices around you
 enabled = false
 ```
 
-ksproject's Python handling (site-packages per ABI and slice, CPython for Android, Python.xcframework, `.python-version` pins) is carried over in `nucleant.python`, but this version of nucleant ships with it switched off. `enabled = true` prints a note and builds without Python. It will come back as a layer on top of NucleantUI.
+| Key | Default | Purpose |
+|---|---|---|
+| `enabled` | `false` | Bundle Python with the app |
+
+With `enabled = true` the Gradle and Xcode projects bundle CPython (the version in `.python-version`, 3.13 without one), its standard library and the packages of `pyproject.toml`, and hand the Python library to the Swift build. With `false` nothing of it is generated. See [Bundling Python](../guides/python.md).
 
 ---
 

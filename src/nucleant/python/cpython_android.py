@@ -20,10 +20,10 @@ PY_VERSION = "3.13"
 # PEP 503 index hosting prebuilt libpython-<ver>-<rev>-py3-none-android_*.whl.
 # A "/simple" URL is walked to the libpython project page and the wheel link is
 # read from it; any other URL is treated as a directory to join the wheel name
-# onto (e.g. KIVYSCHOOL_PREBUILT_INDEX=https://pypi.nucleant.com/packages/).
+# onto (e.g. KIVYSCHOOL_PREBUILT_INDEX=https://pypi.kivyschool.com/packages/).
 PREBUILT_INDEX_URL = os.environ.get(
     "KIVYSCHOOL_PREBUILT_INDEX",
-    "https://pypi.nucleant.com/simple/",
+    "https://pypi.kivyschool.com/simple/",
 )
 PREBUILT_BUILD_TAG = os.environ.get("KIVYSCHOOL_PREBUILT_BUILD", "0")
 PREBUILT_API = int(os.environ.get("KIVYSCHOOL_PREBUILT_API", "24"))
@@ -35,7 +35,7 @@ _TRIPLES = {
 }
 
 
-# pypi.nucleant.com sits behind a CDN that answers urllib's default
+# pypi.kivyschool.com sits behind a CDN that answers urllib's default
 # "Python-urllib/x.y" User-Agent with 403, so every fetch here sends its own.
 _USER_AGENT = "nucleant (+https://github.com/NucleantUI/NucleantProject)"
 
@@ -119,7 +119,7 @@ def install_cpython_android(
     py_version: str = PY_VERSION,
     android_version: str = ANDROID_VERSION,
 ) -> None:
-    # Try the pypi.nucleant.com prebuilt first, then python.org's
+    # Try the pypi.kivyschool.com prebuilt first, then python.org's
     # official Android binary release (3.14+). Both ship a ready prefix, so
     # we just extract into the same path the source cross-build produces.
     remaining = [

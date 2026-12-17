@@ -19,7 +19,14 @@ class PipInstallError(Exception):
 
 class PipInstaller:
     @staticmethod
-    def install(uv_src: str, platform: Platform, site_packages: str) -> None:
+    def install(
+        uv_src: str, platform: Platform, site_packages: str, python_version: str
+    ) -> None:
+        """``uv pip install`` the project and its dependencies for ``platform``.
+
+        ``python_version`` is the Python the app bundles, not the one uv runs
+        with: without it uv picks wheels for its own interpreter, and an
+        extension module built for another Python does not load."""
         project_dir = Path(uv_src).resolve()
         if UV is None:
             raise Exception("no uv toolchain")
@@ -32,6 +39,8 @@ class PipInstaller:
                     uv_src,
                     "--python-platform",
                     platform.pip_platform,
+                    "--python-version",
+                    python_version,
                     "--index-strategy",
                     "unsafe-best-match",
                     "--target",

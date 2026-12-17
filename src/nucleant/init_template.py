@@ -135,8 +135,9 @@ entitlements = {{}}
 # [wasm]
 
 #### Python ####
-# The Python layer (site-packages, embedded CPython) is carried over from
-# ksproject but not enabled in this version of nucleant.
+# true: the app bundles Python. The Gradle and Xcode projects then carry
+# CPython (the version in .python-version) and the packages of pyproject.toml,
+# and hand the Python library to the Swift build. false: a pure Swift app.
 
 [python]
 enabled = false

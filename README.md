@@ -50,7 +50,7 @@ tool.
 | `[android]` | package name, archs, API levels, NDK, signing-free build settings, hooks |
 | `[ios]`, `[macos]` | bundle id, deployment target, version, info_plist, entitlements, team |
 | `[linux]`, `[wasm]` | platform switches (`[wasm]` makes `toolchain install` fetch the wasm SDK) |
-| `[python]` | `enabled` — the Python layer, transferred but not enabled yet |
+| `[python]` | `enabled` — bundle Python with the app (off by default) |
 
 ## The app's Package.swift
 
@@ -86,7 +86,18 @@ platform builds from it:
 
 ## The Python layer
 
-ksproject's Python handling (site-packages per ABI/slice, CPython for Android,
-Python.xcframework, `.python-version` pins) lives in `nucleant.python` and is
-switched off (`PYTHON_SUPPORT_ENABLED = False`) until Python returns as a
-layer on top of NucleantUI.
+Optional: `[python] enabled = true` in `nucleant.toml`. The Gradle and Xcode
+projects then bundle CPython (the version in `.python-version`, 3.13 without
+one), its standard library and the packages of `pyproject.toml`, and hand the
+Python library to the Swift build:
+
+- **Android**: each ABI's `swift build` gets `-Xlinker -L` for the folder with
+  that ABI's `libpython`, which is also packaged into the APK. The standard
+  library and the packages are one zip, unpacked on the first start.
+- **iOS / the macOS .app**: the app target depends on `Python.xcframework`,
+  so every target in the build finds the `Python` framework, and build phases
+  install the standard library and the packages into the app.
+
+The app gets a `python` folder laid out as a regular Python prefix
+(`python/lib/python3.13`, `python/site_packages`). Starting Python is the
+app's own Swift. With `enabled = false` none of it is generated.

@@ -105,6 +105,15 @@ class GradleProjectDelegate(SwiftDelegate):
 
         return android_prefix(root, arch, android_version)
 
+    def python_prefix(self, arch: str) -> Path:
+        """Where ``install_cpython`` put CPython for ``arch``: its ``lib/``
+        holds libpython, its ``include/`` the headers."""
+        return self.android_prefix(
+            self._gradle.android_data.tools_root(self.working_dir),
+            arch,
+            self.android_py_version,
+        )
+
 
 class GradleProject(NucleantProject):
 
@@ -166,14 +175,23 @@ class GradleProject(NucleantProject):
         """Write the Gradle project (and the Main Swift Package)."""
         extra_deps: list[str] = []
         extra_perms: list[str] = []
+        # Only named when Python is on, so a pure Swift project generates the
+        # same with a bootstrap that has never heard of it.
+        python: dict = {}
         if self.config.python_enabled:
             from ..python.site_packages import install_android_site_packages
 
+            archs = [a.value for a in self.android_data.archs]
             self.delegate.install_cpython()
             merged = install_android_site_packages(
-                self.project_path, [a.value for a in self.android_data.archs], clean=clean
+                self.project_path, archs, self.delegate.py_version, clean=clean
             )
             extra_deps, extra_perms = merged.gradle_dependencies, merged.permissions
+            # The bootstrap stages libpython and the standard library out of
+            # these, and gives each ABI's `swift build` its Python library.
+            python["python_prefixes"] = {
+                arch: self.delegate.python_prefix(arch) for arch in archs
+            }
 
         # Resolve both toolchains before writing anything that names them.
         _ = self.swift_android_sdk
@@ -183,6 +201,7 @@ class GradleProject(NucleantProject):
             extra_gradle_dependencies=extra_deps,
             extra_permissions=extra_perms,
             sdk_path=self.toolchain.sdk_path,
+            **python,
         )
         assert result is not None
         return result
@@ -259,12 +278,42 @@ class GradleProject(NucleantProject):
         bundle: bool = False,
         clean: bool = False,
     ) -> list[Path]:
-        """pre_build hook → generate → gradlew assemble/bundle."""
+        """pre_build hook → generate → gradlew assemble/bundle.
+
+        ``clean`` starts over: the generated Gradle project goes first (see
+        ``wipe``), so nothing from an earlier build is reused.
+        """
+        if clean:
+            self.wipe()
         run_hook(self.android_data.pre_build, self.project_path)
         self.generate(aar=aar, clean=clean)
         return self.gradle_assemble(variant, aar=aar, bundle=bundle, clean=clean)
 
     archive = build
+
+    def wipe(self) -> None:
+        """Remove the generated Gradle project, ``project_dist/gradle``, whole.
+
+        What ``--clean`` starts over from. Gradle's caches and outputs, the
+        Swift build with its checkouts, the staged libraries, resources and
+        Java, and the Android build's ``Package.resolved`` all go. The next
+        build resolves the packages again from the version rules in
+        ``Package.swift``: a ``branch:`` dependency at its newest commit, a
+        version rule at its newest release. Everything here is generated, and
+        ``generate`` writes it back.
+        """
+        gradle_dir = self.gradle_dir
+        if not gradle_dir.is_dir():
+            return
+        print(f"[nucleant] --clean: removing {gradle_dir.relative_to(self.project_path)}")
+
+        def make_writable(function, path, _exc) -> None:
+            # SwiftPM checks its checkouts out read-only, which Windows
+            # refuses to delete.
+            os.chmod(path, 0o700)
+            function(path)
+
+        shutil.rmtree(gradle_dir, onexc=make_writable)
 
     # ------------------------------------------------------------------
     # Devices / run

@@ -2,8 +2,8 @@
 
 ``nucleant.toml`` is the only place NucleantProject reads project settings
 from. Its root table is what ``[tool.nucleant]`` in pyproject.toml will be
-later; pyproject.toml itself is only there for uv to track the ``nucleant``
-dev tool (and, once the Python layer is back, the app's Python packages).
+later; pyproject.toml itself is there for uv: to track the ``nucleant`` dev
+tool, and — in a project that bundles Python — the app's Python packages.
 
 Layout::
 
@@ -16,7 +16,7 @@ Layout::
     [ios]  [macos]     # Xcode / Apple
     [linux]            # swift run on Linux
     [wasm]             # presence = install the wasm Swift SDK
-    [python]           # the Python layer (transferred, not enabled yet)
+    [python]           # enabled = true: the app bundles Python
 """
 
 from __future__ import annotations
@@ -31,12 +31,6 @@ NUCLEANT_TOML = "nucleant.toml"
 
 DEFAULT_SWIFT_VERSION = "6.3.3"
 DEFAULT_BOOTSTRAP = "nucleantui"
-
-#: The Python layer is transferred from ksproject (site-packages, CPython for
-#: Android/Apple) but switched off: a NucleantUI app is pure Swift for now.
-#: Flip this when the layer comes back; `[python] enabled = true` in a project
-#: then turns it on per project.
-PYTHON_SUPPORT_ENABLED = False
 
 
 class NucleantTomlError(Exception):
@@ -242,7 +236,13 @@ class AppleData:
 
 
 class PythonData:
-    """``[python]`` — the Python layer. Off unless the CLI supports it."""
+    """``[python]`` — whether the app bundles Python. Off by default: a
+    NucleantUI app is pure Swift unless the project says otherwise.
+
+    With ``enabled = true`` the Gradle and Xcode projects carry CPython and
+    the project's Python packages (pyproject.toml's), and hand the Python
+    library to the Swift build. The version is the project's
+    ``.python-version``."""
 
     def __init__(self, data: dict):
         self.enabled = bool(data.get("enabled", False))
@@ -286,7 +286,7 @@ class NucleantToml:
 
     @property
     def python_enabled(self) -> bool:
-        return PYTHON_SUPPORT_ENABLED and self.python.enabled
+        return self.python.enabled
 
     @classmethod
     def find(cls, project_path: Path) -> Path:
@@ -304,14 +304,7 @@ class NucleantToml:
                 data = tomllib.load(f)
         except tomllib.TOMLDecodeError as exc:
             raise NucleantTomlError(f"{path}: {exc}") from exc
-        config = cls(path, data)
-        if config.python.enabled and not PYTHON_SUPPORT_ENABLED:
-            print(
-                "[nucleant] nucleant.toml has [python] enabled = true, but this "
-                "version of nucleant ships the Python layer switched off — "
-                "building without Python."
-            )
-        return config
+        return cls(path, data)
 
 
 def load_nucleant_toml(project_path: Path) -> NucleantToml:
