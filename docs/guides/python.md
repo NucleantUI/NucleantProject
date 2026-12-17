@@ -19,7 +19,7 @@ It is off by default. With it off, nothing below is generated, downloaded or bui
 MyApp/
 ├── nucleant.toml          # [python] enabled = true
 ├── pyproject.toml         # the packages the app bundles
-├── .python-version        # which Python (optional)
+├── .python-version        # which Python, written by uv
 ├── Package.swift
 ├── Sources/MyApp/         # the app's Swift
 └── src/my_app/            # the app's Python
@@ -46,18 +46,28 @@ dev = [
 ```
 
 - The `nucleant` tool is a **dev** dependency (`uv add --dev`), so it stays out of the app.
-- `requires-python` has to include the Python the app bundles. `uv init` writes the version of the Python it runs with, which can be newer.
+- `requires-python` has to include the Python of `.python-version`.
 - Packages are installed with `uv pip install` for each platform slice, so a package with extension modules needs a wheel for that platform (Android per ABI, iOS, macOS) on one of the project's indexes.
 
 ### .python-version
 
-The Python the app bundles. Without the file it is 3.13.
+The app bundles the Python of `.python-version`, the file uv writes for the project. `nucleant` reads it only when Python is enabled.
 
 | `.python-version` | Bundled |
 |---|---|
-| missing, or `3.13` | the default 3.13 release for each platform |
+| `3.13` | the default 3.13 release for each platform |
+| `3.14` | the newest 3.14 release `nucleant` has a build for |
 | `3.13.11` | exactly that release, on every platform |
+| missing | the default, 3.13 |
 | a version `nucleant` has no build for | an error that lists the supported ones |
+
+`uv init --bare`, the command of [New Project](../getting-started/new-project.md), writes no `.python-version`. For a project that bundles Python, have uv write it:
+
+```bash
+uv init --bare --python 3.13 --pin-python MyApp && cd MyApp
+```
+
+uv then writes `.python-version` and a `requires-python` for the same Python.
 
 ---
 
@@ -133,6 +143,8 @@ let appDependencies: [Target.Dependency] = [
     .product(name: "CPython", package: "CPython"),
 ]
 ```
+
+CPython 313.x is Python 3.13, the Python `.python-version` then has to name.
 
 !!! warning "One Python.xcframework"
     A Swift package that ships its own `Python.xcframework` as a binary target collides with the project's in Xcode (`Multiple commands produce … Python.framework`). CPython links the framework by name from 313.11.1 on; 313.11.0 and older ship their own.
