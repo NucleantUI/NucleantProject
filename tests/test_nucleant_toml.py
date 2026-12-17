@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from nucleant import init_template, nucleant_toml
+from nucleant import init_template
 from nucleant.nucleant_toml import NucleantToml, NucleantTomlError
 
 
@@ -55,12 +55,13 @@ def test_tools_root(tmp_path: Path):
     assert custom.tools_root(tmp_path) == Path.home() / "x"
 
 
-def test_python_layer_needs_the_cli_switch(tmp_path: Path, monkeypatch, capsys):
-    (tmp_path / "nucleant.toml").write_text('app_name = "A"\n[python]\nenabled = true\n')
-    config = NucleantToml.load(tmp_path)
-    assert config.python.enabled is True
-    assert config.python_enabled is False  # PYTHON_SUPPORT_ENABLED is off
-    assert "switched off" in capsys.readouterr().out
+def test_python_is_the_projects_choice(tmp_path: Path):
+    """Off unless nucleant.toml turns it on; nothing else decides."""
+    (tmp_path / "nucleant.toml").write_text('app_name = "A"\n')
+    assert NucleantToml.load(tmp_path).python_enabled is False
 
-    monkeypatch.setattr(nucleant_toml, "PYTHON_SUPPORT_ENABLED", True)
-    assert config.python_enabled is True
+    (tmp_path / "nucleant.toml").write_text('app_name = "A"\n[python]\nenabled = false\n')
+    assert NucleantToml.load(tmp_path).python_enabled is False
+
+    (tmp_path / "nucleant.toml").write_text('app_name = "A"\n[python]\nenabled = true\n')
+    assert NucleantToml.load(tmp_path).python_enabled is True

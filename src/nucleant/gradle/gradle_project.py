@@ -105,6 +105,15 @@ class GradleProjectDelegate(SwiftDelegate):
 
         return android_prefix(root, arch, android_version)
 
+    def python_prefix(self, arch: str) -> Path:
+        """Where ``install_cpython`` put CPython for ``arch``: its ``lib/``
+        holds libpython, its ``include/`` the headers."""
+        return self.android_prefix(
+            self._gradle.android_data.tools_root(self.working_dir),
+            arch,
+            self.android_py_version,
+        )
+
 
 class GradleProject(NucleantProject):
 
@@ -166,14 +175,23 @@ class GradleProject(NucleantProject):
         """Write the Gradle project (and the Main Swift Package)."""
         extra_deps: list[str] = []
         extra_perms: list[str] = []
+        # Only named when Python is on, so a pure Swift project generates the
+        # same with a bootstrap that has never heard of it.
+        python: dict = {}
         if self.config.python_enabled:
             from ..python.site_packages import install_android_site_packages
 
+            archs = [a.value for a in self.android_data.archs]
             self.delegate.install_cpython()
             merged = install_android_site_packages(
-                self.project_path, [a.value for a in self.android_data.archs], clean=clean
+                self.project_path, archs, self.delegate.py_version, clean=clean
             )
             extra_deps, extra_perms = merged.gradle_dependencies, merged.permissions
+            # The bootstrap stages libpython and the standard library out of
+            # these, and gives each ABI's `swift build` its Python library.
+            python["python_prefixes"] = {
+                arch: self.delegate.python_prefix(arch) for arch in archs
+            }
 
         # Resolve both toolchains before writing anything that names them.
         _ = self.swift_android_sdk
@@ -183,6 +201,7 @@ class GradleProject(NucleantProject):
             extra_gradle_dependencies=extra_deps,
             extra_permissions=extra_perms,
             sdk_path=self.toolchain.sdk_path,
+            **python,
         )
         assert result is not None
         return result

@@ -302,3 +302,193 @@ def test_starter_package_is_a_library_only_under_android_build(tmp_path: Path):
         "url": "https://github.com/NucleantUI/NucleantUI.git",
         "branch": "master",
     }
+
+
+# ---------------------------------------------------------------------------
+# Python (nucleant.toml [python] enabled = true)
+# ---------------------------------------------------------------------------
+
+
+def _enable_python(project: Path, archs: str = '"arm64-v8a",\n    "x86_64",') -> NucleantToml:
+    toml = project / "nucleant.toml"
+    text = toml.read_text()
+    assert "[python]\nenabled = false" in text
+    text = text.replace("[python]\nenabled = false", "[python]\nenabled = true")
+    text = text.replace('"arm64-v8a",\n    # "x86_64",', archs)
+    toml.write_text(text)
+    config = NucleantToml.load(project)
+    assert config.python_enabled
+    return config
+
+
+def _cpython_prefix(root: Path, abi: str, version: str = "3.13") -> Path:
+    """A CPython-for-Android prefix, as the CLI installs one per ABI."""
+    prefix = root / abi / "prefix"
+    files = {
+        f"lib/libpython{version}.so": "",
+        "lib/libssl_python.so": "",
+        "lib/libpython.a": "",  # not a shared library: stays behind
+        f"lib/python{version}/os.py": "",
+        f"lib/python{version}/json/__init__.py": "",
+        f"lib/python{version}/test/test_os.py": "",
+        f"lib/python{version}/lib-dynload/_struct.cpython-313-{abi}.so": "",
+        f"lib/python{version}/_sysconfigdata__android_{abi}.py": "",
+        f"include/python{version}/Python.h": "",
+    }
+    for rel, content in files.items():
+        (prefix / rel).parent.mkdir(parents=True, exist_ok=True)
+        (prefix / rel).write_text(content)
+    return prefix
+
+
+def test_android_project_with_python(project: Path, tmp_path: Path):
+    config = _enable_python(project)
+    swift = fake_swift(
+        tmp_path / "bin", android=app_dump(library=True), apple=app_dump(library=False)
+    )
+    dist = _seed_wrapper(project)
+    prefixes = {abi: _cpython_prefix(tmp_path / "cpython", abi) for abi in ("arm64-v8a", "x86_64")}
+    bootstrap = get_bootstrap("nucleantui", config, FakeGradleDelegate(project, swift))
+    bootstrap.generate(platform="android", sdk_path="/opt/android-sdk", python_prefixes=prefixes)
+
+    # CPython staged beside the app module: libpython and what it loads per
+    # ABI, the extension modules per ABI, one standard library.
+    python = dist / "python"
+    staged = sorted(p.relative_to(python).as_posix() for p in python.rglob("*") if p.is_file())
+    assert staged == [
+        ".staged",
+        "lib-dynload/arm64-v8a/_struct.cpython-313-arm64-v8a.so",
+        "lib-dynload/x86_64/_struct.cpython-313-x86_64.so",
+        "lib/arm64-v8a/libpython3.13.so",
+        "lib/arm64-v8a/libssl_python.so",
+        "lib/x86_64/libpython3.13.so",
+        "lib/x86_64/libssl_python.so",
+        "stdlib/_sysconfigdata__android_arm64-v8a.py",
+        "stdlib/_sysconfigdata__android_x86_64.py",
+        "stdlib/json/__init__.py",
+        "stdlib/os.py",
+    ]
+
+    # Gradle packs it, and gives each ABI's `swift build` the library.
+    build = (dist / "app" / "build.gradle.kts").read_text()
+    assert 'val pythonLibsDir = rootProject.file("python/lib")' in build
+    assert "args(pythonSwiftArguments(abi))" in build
+    assert "jniLibs.srcDir(pythonLibsDir)" in build
+    assert 'into("lib/python3.13")' in build
+    assert 'val pythonAbis = listOf("arm64-v8a", "x86_64")' in build
+    assert 'protectedPackage.set("myapp")' in build
+
+    activity = (dist / "app/src/main/java/org/example/myapp/MainActivity.java").read_text()
+    assert "extends NucleantActivity" in activity
+    assert 'Arrays.asList("arm64-v8a", "x86_64")' in activity
+    assert "R.raw.nucleant_python" in activity
+
+    # Staged once for a Python version and set of ABIs.
+    marker = python / "stdlib" / "os.py"
+    marker.write_text("# kept\n")
+    bootstrap.generate(platform="android", sdk_path="/opt/android-sdk", python_prefixes=prefixes)
+    assert marker.read_text() == "# kept\n"
+
+
+def test_android_python_needs_cpython_for_every_abi(project: Path, tmp_path: Path):
+    from nucleant_bootstraps import BootstrapError
+
+    config = _enable_python(project)
+    swift = fake_swift(
+        tmp_path / "bin", android=app_dump(library=True), apple=app_dump(library=False)
+    )
+    _seed_wrapper(project)
+    prefixes = {"arm64-v8a": _cpython_prefix(tmp_path / "cpython", "arm64-v8a")}
+    with pytest.raises(BootstrapError, match="no CPython for Android was handed over for x86_64"):
+        get_bootstrap("nucleantui", config, FakeGradleDelegate(project, swift)).generate(
+            platform="android", sdk_path="/opt/android-sdk", python_prefixes=prefixes
+        )
+
+
+class PythonXcodeDelegate(FakeXcodeDelegate):
+    """Installs a Python.xcframework the way the CLI's delegate does."""
+
+    def install_cpython(self) -> None:
+        (self.working_dir / "project_dist/xcode/Frameworks/Python.xcframework").mkdir(
+            parents=True, exist_ok=True
+        )
+
+
+def test_xcode_spec_with_python(project: Path, tmp_path: Path):
+    config = _enable_python(project)
+    swift = fake_swift(
+        tmp_path / "bin", android=app_dump(library=True), apple=app_dump(library=False)
+    )
+    delegate = PythonXcodeDelegate(project, swift)
+    bootstrap = get_bootstrap("nucleantui", config, delegate)
+    xcode = project / "project_dist/xcode"
+
+    bootstrap.install_frameworks()
+    assert (xcode / "Frameworks/Python.xcframework").is_dir()
+    # An xcframework a Python package shipped, moved there by the CLI.
+    (xcode / "Frameworks/SDL2.xcframework").mkdir()
+
+    bootstrap.generate(platform="apple")
+    spec = yaml.safe_load((xcode / "project.yml").read_text())
+    target = spec["targets"]["MyApp"]
+
+    # The Python library of the build: linked and embedded by the app target,
+    # after the packages the app's Swift names.
+    assert target["dependencies"] == [
+        {"package": "NucleantUI", "product": "NucleantUI"},
+        {"framework": "Frameworks/Python.xcframework"},
+        {"framework": "Frameworks/SDL2.xcframework", "platformFilter": "iOS"},
+    ]
+    assert {
+        "path": "Frameworks/dylib-Info-template.plist",
+        "buildPhase": "resources",
+        "destinationFilters": ["iOS"],
+    } in target["sources"]
+    assert (xcode / "Frameworks/dylib-Info-template.plist").is_file()
+
+    phases = target["postBuildScripts"]
+    assert [p["name"] for p in phases] == [
+        "Install App Module",
+        "Install Python modules",
+        "Sign Python Binary Modules",
+    ]
+    assert "python/lib/python3.13" in phases[1]["script"]
+    assert "--python 3.13.11" in phases[1]["script"]
+    assert "python/lib/python3.13/lib-dynload" in phases[2]["script"]
+    # The phases read and write outside what Xcode's sandbox lets a script see.
+    assert spec["settings"]["base"]["ENABLE_USER_SCRIPT_SANDBOXING"] == "NO"
+
+
+def test_xcode_spec_without_python_has_no_python(project: Path, tmp_path: Path):
+    swift = fake_swift(
+        tmp_path / "bin", android=app_dump(library=True), apple=app_dump(library=False)
+    )
+    config = NucleantToml.load(project)
+    bootstrap = get_bootstrap("nucleantui", config, FakeXcodeDelegate(project, swift))
+    bootstrap.install_frameworks()  # the delegate raises if this installs
+    bootstrap.generate(platform="apple")
+    text = (project / "project_dist/xcode/project.yml").read_text()
+    assert "Python" not in text and "python" not in text
+    assert not (project / "project_dist/xcode/Frameworks").exists()
+
+
+def test_pip_installs_for_the_bundled_python(tmp_path: Path, monkeypatch):
+    from nucleant.python import pip_install
+    from nucleant_bootstraps.platforms import AndroidArm64Platform
+
+    calls: list[list[str]] = []
+    monkeypatch.setattr(pip_install, "UV", "uv")
+    monkeypatch.setattr(pip_install.subprocess, "check_call", lambda cmd: calls.append(cmd))
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "a"\nversion = "0"\n')
+
+    platform = AndroidArm64Platform(str(tmp_path))
+    pip_install.PipInstaller.install(
+        uv_src=str(tmp_path),
+        platform=platform,
+        site_packages=platform.site_packages,
+        python_version="3.13",
+    )
+    (cmd,) = calls
+    assert cmd[cmd.index("--python-platform") + 1] == "aarch64-linux-android"
+    assert cmd[cmd.index("--python-version") + 1] == "3.13"
+    assert cmd[cmd.index("--target") + 1] == platform.site_packages

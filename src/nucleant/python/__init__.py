@@ -1,7 +1,7 @@
-"""The Python layer — transferred from ksproject, switched off for now.
+"""The Python layer — from ksproject, for a project that bundles Python.
 
-A NucleantUI app is pure Swift today; Python returns later as a layer on top
-(PyNucleantUI). Everything ksproject did for embedded CPython lives here
+A NucleantUI app is pure Swift unless its nucleant.toml has ``[python]
+enabled = true``. Everything ksproject did for embedded CPython lives here
 unchanged in spirit:
 
 * ``pip_install``   — ``uv pip install --python-platform … --target site_packages``,
@@ -13,6 +13,6 @@ unchanged in spirit:
 * ``python_version`` — the ``.python-version`` pin and supported versions;
 * ``collect_gradle_configs`` — ``.gradle/*.json`` from site-packages.
 
-Nothing imports these unless ``NucleantToml.python_enabled`` — which needs both
-``PYTHON_SUPPORT_ENABLED`` (in ``nucleant_toml``) and ``[python] enabled``.
+Nothing imports these unless ``NucleantToml.python_enabled``: a pure Swift
+project never downloads a Python or runs ``uv pip``.
 """

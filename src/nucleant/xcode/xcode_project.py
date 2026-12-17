@@ -109,6 +109,10 @@ class XcodeProject(NucleantProject):
     # ------------------------------------------------------------------
 
     def generate(self, force: bool = False) -> Path:
+        # With Python, the project links Frameworks/Python.xcframework: it has
+        # to be there for `xcode generate` alone too. A no-op without Python,
+        # and once installed.
+        self.bootstrap.install_frameworks()
         result = self.bootstrap.generate(platform="apple", force=force)
         if result is None:
             raise XcodeProjectError("bootstrap did not return an Xcode project")
@@ -126,9 +130,12 @@ class XcodeProject(NucleantProject):
         if self.config.python_enabled:
             from ..python.site_packages import install_apple_site_packages
 
-            self.bootstrap.install_frameworks()
             install_apple_site_packages(
-                self.project_path, self.xcode_dir, install_platforms, simulator=simulator
+                self.project_path,
+                self.xcode_dir,
+                install_platforms,
+                self.delegate.py_version,
+                simulator=simulator,
             )
         self.generate()
         if self.config.python_enabled:
