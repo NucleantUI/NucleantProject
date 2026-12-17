@@ -120,8 +120,22 @@ Xcode puts the framework on the search path of every target in the build, the Sw
 
 The app's `Package.swift` declares the Swift package it reaches Python's C API through, like any other dependency. That package only has to link Python by name (`python3.13` on Android, the `Python` framework on Apple platforms). The builds above supply the library.
 
+[CPython](https://github.com/Py-Swift/CPython) is such a package:
+
+```swift title="Package.swift"
+let dependencies: [Package.Dependency] = [
+    .package(url: "https://github.com/NucleantUI/NucleantUI.git", .upToNextMinor(from: "0.3.2")),
+    .package(url: "https://github.com/Py-Swift/CPython.git", .upToNextMinor(from: "313.11.1")),
+]
+
+let appDependencies: [Target.Dependency] = [
+    .product(name: "NucleantUI", package: "NucleantUI"),
+    .product(name: "CPython", package: "CPython"),
+]
+```
+
 !!! warning "One Python.xcframework"
-    A Swift package that ships its own `Python.xcframework` as a binary target collides with the project's in Xcode (`Multiple commands produce … Python.framework`). Use a version of the package that only links the framework.
+    A Swift package that ships its own `Python.xcframework` as a binary target collides with the project's in Xcode (`Multiple commands produce … Python.framework`). CPython links the framework by name from 313.11.1 on; 313.11.0 and older ship their own.
 
 Starting Python is then a matter of pointing it at the `python` folder:
 
