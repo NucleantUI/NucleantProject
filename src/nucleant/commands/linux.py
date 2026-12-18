@@ -20,5 +20,5 @@ class LinuxCommands:
         run.set_defaults(func=self.run)
 
     def run(self, args: argparse.Namespace) -> int:
-        app_args = [a for a in args.app_args if a != "--"] if args.app_args else []
+        app_args = list(args.app_args or [])
         return DesktopProject().run("linux", configuration=args.variant, app_args=app_args)
