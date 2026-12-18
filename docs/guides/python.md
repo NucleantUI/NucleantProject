@@ -123,8 +123,8 @@ The generated `MainActivity` unpacks the zip into `<files>/python` on the first 
 
 Xcode puts the framework on the search path of every target in the build, the Swift packages included, so a package that links the `Python` framework finds it.
 
-!!! warning "`swift run` has no Python"
-    `nucleant apple macos run` without `--xcode` and `nucleant linux run` are plain `swift run`. They bundle nothing. Use `nucleant apple macos run --xcode` for the macOS app with Python.
+!!! note "`apple macos run` is the `.app`"
+    With Python enabled, `nucleant apple macos run` builds and runs the `.app` through the Xcode project, with or without `--xcode`: `swift run` would start an executable with no Python beside it. `nucleant linux run` is still `swift run` and bundles nothing.
 
 ---
 

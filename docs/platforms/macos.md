@@ -15,10 +15,12 @@ uv run nucleant apple macos run --xcode    # the .app, through the Xcode project
 | Signing | — | Signed to run locally. `developer_team` for the App Store |
 | Resources | `Bundle.module` | The app bundle (`Bundle.module` is `Bundle.main`) |
 | Build plugins on the app target | Run on every build | Don't run: [precompile](../guides/pyshader.md#ios-and-the-macos-app-precompile) |
-| App arguments | After `--` | — |
+| App arguments | After `--` | After `--` |
 | [Window phases](#the-windows-phase) | Yes | Yes, the same |
 
 Use `swift run` from day to day. Switch to the `.app` when the app needs something only a bundle has: Info.plist keys such as usage strings, entitlements, its own signature, or the Mac App Store.
+
+A project that [bundles Python](../guides/python.md) always runs as the `.app`: with `[python] enabled = true`, `apple macos run` goes through the Xcode project without `--xcode`, because Python is only in the bundle.
 
 ---
 

@@ -27,7 +27,7 @@ uv run nucleant apple xcode open                  # generate, then open in Xcode
 | `apple sim devices` | List available simulators |
 | `apple ios run [debug\|release]` | Build for a device, install and launch with `devicectl`. `--name` / `--uuid` |
 | `apple ios devices` | List connected iOS devices |
-| `apple macos run --xcode` | Build the `.app` through Xcode and run its executable here. Without `--xcode` it is [`swift run`](desktop.md) |
+| `apple macos run --xcode` | Build the `.app` through Xcode and run its executable here. Without `--xcode` it is [`swift run`](desktop.md), unless the project [bundles Python](../guides/python.md) |
 | `apple {ios,macos} archive [release]` | `xcodebuild archive`. `--upload` sends it to App Store Connect |
 | `apple {ios,macos} create-action` | Write a tag-triggered App Store workflow |
 | `apple xcode generate [--force]` | Write `project_dist/xcode` and run XcodeGen. `--force` runs XcodeGen even when `project.yml` is unchanged |
