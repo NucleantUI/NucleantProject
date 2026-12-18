@@ -61,13 +61,15 @@ The app bundles the Python of `.python-version`, the file uv writes for the proj
 | missing | the default, 3.13 |
 | a version `nucleant` has no build for | an error that lists the supported ones |
 
-`uv init --bare`, the command of [New Project](../getting-started/new-project.md), writes no `.python-version`. For a project that bundles Python, have uv write it:
+uv writes the file when it creates the project, before `nucleant` is added to it. `uv init --bare`, the command of [New Project](../getting-started/new-project.md), leaves it out, so a project that bundles Python asks for it:
 
 ```bash
 uv init --bare --python 3.13 --pin-python MyApp && cd MyApp
+uv add --dev git+https://github.com/NucleantUI/NucleantProject
+uv run nucleant init
 ```
 
-uv then writes `.python-version` and a `requires-python` for the same Python.
+uv writes `.python-version` and a `requires-python` for the same Python. A plain `uv init MyApp` writes both too, for the Python uv picks.
 
 ---
 
