@@ -147,7 +147,7 @@ class AppleCommands:
         return 0
 
     def _macos_run(self, args: argparse.Namespace) -> int:
-        app_args = [a for a in args.app_args if a != "--"] if args.app_args else []
+        app_args = list(args.app_args or [])
         desktop = DesktopProject()
         # With Python bundled the app is the .app: `swift run` starts an
         # executable with no Python library, standard library or packages.

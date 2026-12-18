@@ -82,9 +82,23 @@ class NucleantCLI:
         ProjectInit(Path(args.path), app_name=args.name).run()
         return 0
 
+    def parse(self, argv: list[str] | None = None) -> argparse.Namespace:
+        """Parse a command line. For a command that runs the app, everything
+        after the first ``--`` is the app's, untouched: argparse on its own
+        drops the ``--`` and hands the app's first argument to the command."""
+        argv = list(sys.argv[1:] if argv is None else argv)
+        if "--" not in argv:
+            return self.parser.parse_args(argv)
+        split = argv.index("--")
+        args = self.parser.parse_args(argv[:split])
+        if not hasattr(args, "app_args"):
+            return self.parser.parse_args(argv)
+        args.app_args = [*args.app_args, *argv[split + 1:]]
+        return args
+
     def run(self, argv: list[str] | None = None) -> int:
         load_dotenv()
-        args = self.parser.parse_args(argv)
+        args = self.parse(argv)
         try:
             return args.func(args) or 0
         except KeyboardInterrupt:
