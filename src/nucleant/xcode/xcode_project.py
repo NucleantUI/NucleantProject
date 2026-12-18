@@ -242,15 +242,18 @@ class XcodeProject(NucleantProject):
                 check=True,
             )
 
-    def macos_run_app(self, variant: str = "debug") -> None:
-        """Build the macOS .app with Xcode and run it, output in this terminal."""
+    def macos_run_app(self, variant: str = "debug", app_args: list[str] | None = None) -> int:
+        """Build the macOS .app with Xcode and run it, output in this terminal.
+        ``app_args`` go to the app; its exit code is returned."""
         if self.apple.macos is None:
             raise XcodeProjectError("[macos] section is missing in nucleant.toml")
         self._prepare(self.apple.macos, ["macOS"])
         app = self.build_for(f"platform=macOS,arch={platform.machine()}", "macos", variant)
         executable = self._plist(app / "Contents" / "Info.plist")["CFBundleExecutable"]
         # The executable directly (not `open`) so stdout/stderr stream here.
-        subprocess.run([str(app / "Contents" / "MacOS" / executable)], check=False)
+        return subprocess.run(
+            [str(app / "Contents" / "MacOS" / executable), *(app_args or [])], check=False
+        ).returncode
 
     def _resolve_target(self, kind: str, uuid: str | None, name: str | None) -> dict:
         if uuid is not None:

@@ -109,11 +109,13 @@ class AppleCommands:
 
         run = msub.add_parser(
             "run",
-            help="Build and run on this Mac (`swift run`; --xcode for the .app)",
+            help="Build and run on this Mac (`swift run`; the .app with --xcode "
+                 "or with Python enabled)",
         )
         _variant(run, "debug")
         run.add_argument("--xcode", action="store_true",
-                         help="Build the .app through the Xcode project instead of SwiftPM")
+                         help="Build the .app through the Xcode project instead of SwiftPM "
+                              "(always, with [python] enabled = true)")
         run.add_argument("app_args", nargs=argparse.REMAINDER,
                          help="Arguments passed to the app (after --)")
         run.set_defaults(func=self._macos_run)
@@ -145,11 +147,13 @@ class AppleCommands:
         return 0
 
     def _macos_run(self, args: argparse.Namespace) -> int:
-        if args.xcode:
-            XcodeProject().macos_run_app(variant=args.variant)
-            return 0
         app_args = [a for a in args.app_args if a != "--"] if args.app_args else []
-        return DesktopProject().run("macos", configuration=args.variant, app_args=app_args)
+        desktop = DesktopProject()
+        # With Python bundled the app is the .app: `swift run` starts an
+        # executable with no Python library, standard library or packages.
+        if args.xcode or desktop.config.python_enabled:
+            return XcodeProject().macos_run_app(variant=args.variant, app_args=app_args)
+        return desktop.run("macos", configuration=args.variant, app_args=app_args)
 
     def _devices(self, kind: str, empty: str) -> int:
         _print_devices([d for d in XcodeProject().devices() if d["kind"] == kind], empty)
